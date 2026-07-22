@@ -57,6 +57,7 @@ jobs:
       - name: upload SARIF
         uses: github/codeql-action/upload-sarif@v3
         if: always()
+        continue-on-error: true
         with:
           sarif_file: semgrep.sarif
           category: semgrep
@@ -75,12 +76,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install Trivy
-        run: curl -sSL https://github.com/aquasecurity/trivy/releases/download/v0.72.0/trivy_0.72.0_Linux-64bit.tar.gz | tar -xz trivy && sudo mv trivy /usr/local/bin/
+        run: |
+          for i in 1 2 3; do
+            curl -fsSL -o trivy.tgz https://github.com/aquasecurity/trivy/releases/download/v0.72.0/trivy_0.72.0_Linux-64bit.tar.gz && break
+            echo "download retry $i"; sleep $((i*5))
+          done
+          tar -xzf trivy.tgz trivy && sudo mv trivy /usr/local/bin/ && trivy --version
       - name: Trivy fs (SARIF, non-blocking report)
         run: trivy fs --severity HIGH,CRITICAL --format sarif -o trivy-fs.sarif ${{ env.APP_DIR }}
       - name: upload SARIF
         uses: github/codeql-action/upload-sarif@v3
         if: always()
+        continue-on-error: true
         with:
           sarif_file: trivy-fs.sarif
           category: trivy-fs
@@ -138,12 +145,18 @@ jobs:
           provenance: mode=max        # SLSA provenance attestation
 
       - name: Install Trivy
-        run: curl -sSL https://github.com/aquasecurity/trivy/releases/download/v0.72.0/trivy_0.72.0_Linux-64bit.tar.gz | tar -xz trivy && sudo mv trivy /usr/local/bin/
+        run: |
+          for i in 1 2 3; do
+            curl -fsSL -o trivy.tgz https://github.com/aquasecurity/trivy/releases/download/v0.72.0/trivy_0.72.0_Linux-64bit.tar.gz && break
+            echo "download retry $i"; sleep $((i*5))
+          done
+          tar -xzf trivy.tgz trivy && sudo mv trivy /usr/local/bin/ && trivy --version
       - name: Trivy image scan (SARIF)
         run: trivy image --severity HIGH,CRITICAL --format sarif -o trivy-image.sarif ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
       - name: upload image SARIF
         uses: github/codeql-action/upload-sarif@v3
         if: always()
+        continue-on-error: true
         with:
           sarif_file: trivy-image.sarif
           category: trivy-image
