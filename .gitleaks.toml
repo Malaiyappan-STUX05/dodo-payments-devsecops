@@ -2,17 +2,25 @@
 # allowlists the well-known FAKE sample credentials that ship with the
 # deliberately-vulnerable starter and are reproduced as evidence in the pentest
 # (Task 4) and the insecure-demo manifest (Task 1). They are not live secrets.
+title = "dodo-devsecops gitleaks config"
+
 [extend]
 useDefault = true
 
-[allowlist]
+[[allowlists]]
 description = "Known non-secret sample data from the vulnerable starter (PoC/demo only)"
+# match on the fake secret values themselves...
 regexes = [
   '''sk_live_9f3a2b7c1e4d8REDACTED''',
   '''P@ssw0rd123''',
 ]
+regexTarget = "line"
+# ...and on the files that legitimately contain them as evidence/demos.
 paths = [
   '''task4-pentest/.*''',
   '''task1-harden/policies/demo-insecure-deployment\.yaml''',
   '''task1-harden/manifests/secrets/secret\.plain\.example\.yaml''',
+  # SealedSecret: the encryptedData is ciphertext only the in-cluster private
+  # key can decrypt — safe to commit by design (that is the whole point).
+  '''task1-harden/manifests/secrets/secret\.sealed\.yaml''',
 ]

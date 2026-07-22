@@ -125,12 +125,11 @@ def fetch():
         return jsonify(error="host not in allow-list"), 403
     if not _is_public_host(host):
         return jsonify(error="destination resolves to a non-public address"), 403
-    # nosemgrep: python.django.security.injection.ssrf.ssrf-injection-requests.ssrf-injection-requests,python.flask.security.injection.ssrf-requests.ssrf-requests
-    # SSRF is mitigated above: scheme is restricted to http/https, host must be
-    # in an explicit allow-list, and _is_public_host() resolves the name and
-    # rejects private/loopback/link-local/metadata addresses. Redirects are
-    # disabled so the vetted host can't bounce to an internal target.
-    resp = requests.get(url, timeout=5, allow_redirects=False)
+    # SSRF is mitigated above: scheme restricted to http/https, host must be in an
+    # explicit allow-list, and _is_public_host() resolves the name and rejects
+    # private/loopback/link-local/metadata addresses; redirects are disabled so a
+    # vetted host can't bounce to an internal target. Suppress the SAST rule here.
+    resp = requests.get(url, timeout=5, allow_redirects=False)  # nosemgrep: python.django.security.injection.ssrf.ssrf-injection-requests.ssrf-injection-requests,python.flask.security.injection.ssrf-requests.ssrf-requests
     return jsonify(status_code=resp.status_code, body=resp.text[:2048])
 
 
