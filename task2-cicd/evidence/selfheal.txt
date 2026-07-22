@@ -1,0 +1,15 @@
+############### TASK 2 — ARGOCD GITOPS DRIFT + SELF-HEAL (live) ###############
+App source: github.com/Malaiyappan-STUX05/dodo-payments-devsecops (path task1-harden/overlays/local)
+
+=== 1) baseline: Synced/Healthy, git declares replicas=3 ===
+sync=Synced health=Healthy
+live_replicas=3
+
+=== 2) MANUAL DRIFT: kubectl scale ledger-api --replicas=1 (out-of-band) ===
+deployment.apps/ledger-api scaled
+replicas_after_edit=1
+
+=== 3) ArgoCD detects OutOfSync and self-heals back to 3 ===
+  t=5s replicas=3 sync=OutOfSync
+  t=10s replicas=3 sync=Synced
+  >> SELF-HEAL COMPLETE — git state restored

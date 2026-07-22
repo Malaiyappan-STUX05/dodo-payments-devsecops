@@ -15,7 +15,9 @@ permissions:
   contents: read
 
 env:
-  IMAGE: ghcr.io/${{ github.repository_owner }}/ledger-api
+  # GHCR requires a lowercase path; repository_owner is mixed-case, so pin the
+  # lowercased owner (matches the manifests + Kyverno verify policy).
+  IMAGE: ghcr.io/malaiyappan-stux05/ledger-api
   APP_DIR: task1-harden/app
 
 jobs:
@@ -32,6 +34,8 @@ jobs:
         uses: gitleaks/gitleaks-action@v2
         env:
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
+          # Allowlists only the known-fake starter sample creds (see .gitleaks.toml).
+          GITLEAKS_CONFIG: ${{ github.workspace }}/.gitleaks.toml
 
   # ---------------------------------------------------------------------------
   # GATE 2 — SAST (Semgrep). HARD BLOCK on ERROR-severity; findings to SARIF.
@@ -68,7 +72,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Trivy fs (SARIF, non-blocking report)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.29.0
         with:
           scan-type: fs
           scan-ref: ${{ env.APP_DIR }}
@@ -82,7 +86,7 @@ jobs:
           sarif_file: trivy-fs.sarif
           category: trivy-fs
       - name: Trivy fs (enforce — fail only on FIXABLE HIGH/CRITICAL)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.29.0
         with:
           scan-type: fs
           scan-ref: ${{ env.APP_DIR }}
@@ -137,7 +141,7 @@ jobs:
           provenance: mode=max        # SLSA provenance attestation
 
       - name: Trivy image scan (SARIF)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.29.0
         with:
           image-ref: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
           format: sarif
@@ -150,7 +154,7 @@ jobs:
           sarif_file: trivy-image.sarif
           category: trivy-image
       - name: Trivy image scan (enforce — fixable HIGH/CRITICAL block)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.29.0
         with:
           image-ref: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
           exit-code: "1"

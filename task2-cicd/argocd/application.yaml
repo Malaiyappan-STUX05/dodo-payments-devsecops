@@ -3,6 +3,11 @@ kind: Application
 metadata:
   name: ledger-api
   namespace: argocd
+  annotations:
+    # Offload diffing to the API server. Required on k8s >= 1.33, whose
+    # Deployment.status.terminatingReplicas field isn't in ArgoCD's bundled
+    # schema and otherwise breaks the client-side structured-merge diff.
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
   # keep the app from being pruned when the manifest is removed accidentally
   finalizers:
     - resources-finalizer.argocd.argoproj.io
