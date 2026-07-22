@@ -1,0 +1,18 @@
+############### TASK 2 — INDEPENDENT COSIGN VERIFY (keyless, from a separate machine) ###############
+$ cosign verify --certificate-identity-regexp '.../ci.yml@.*' \
+    --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+    ghcr.io/malaiyappan-stux05/ledger-api:1.0.0
+
+Verification for ghcr.io/malaiyappan-stux05/ledger-api:1.0.0 --
+The following checks were performed on each of these signatures:
+  - The cosign claims were validated
+  - Existence of the claims in the transparency log was verified offline
+  - The code-signing certificate was verified using trusted certificate authority certificates
+
+Signing identity (from the Fulcio cert):
+  Subject: https://github.com/Malaiyappan-STUX05/dodo-payments-devsecops/.github/workflows/ci.yml@refs/heads/main
+  Issuer : https://token.actions.githubusercontent.com
+  Image digest: sha256:5c06d917ec0e1c100ecc5e9ae59e2a89eaceae3dec8db2776e50d8eea93e6755
+  Rekor logIndex: 2216506283
+
+CI run (all jobs green): https://github.com/Malaiyappan-STUX05/dodo-payments-devsecops/actions/runs/29897843383
