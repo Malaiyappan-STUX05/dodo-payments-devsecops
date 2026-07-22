@@ -1,0 +1,26 @@
+############### TASK 3 — ZERO-TRUST LIVE PROOF ###############
+PeerAuthentication=STRICT, default-deny AuthorizationPolicy + identity allow (reporting SA only)
+
+=== 1) AUTHORIZED  reporting SA (spiffe .../sa/reporting) ===
+status: HTTP 200
+command terminated with exit code 23
+{"transactions":[{"amount":4200,"currency":"USD","id":"txn_1001","pan":"************4242","status":"captured"},{"amount":1899,"currency":"EUR","id":"txn_1002","pan":"************4444","status":"refund
+
+=== 2) PLAINTEXT no-sidecar (no mTLS identity) -> STRICT mTLS refuses ===
+HTTP 000 (000/curl-56 = connection reset by STRICT mTLS)
+command terminated with exit code 56
+connection reset (exit 56) = refused
+
+=== 3) UNAUTHORIZED identity  untrusted SA (valid mTLS, not allowed) -> authz 403 ===
+status: HTTP 403
+command terminated with exit code 23
+RBAC: access denied
+
+=== proxy config: mTLS mode + principal on ledger-api ===
+NAME                                           MODE     AGE
+peerauthentication.security.istio.io/default   STRICT   101s
+
+NAME                                                                       ACTION   AGE
+authorizationpolicy.security.istio.io/allow-ingressgateway-to-ledger-api   ALLOW    101s
+authorizationpolicy.security.istio.io/allow-reporting-to-ledger-api        ALLOW    101s
+authorizationpolicy.security.istio.io/default-deny-all                              101s

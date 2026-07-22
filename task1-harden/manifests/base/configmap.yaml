@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ledger-api-config
+  namespace: payments
+  labels:
+    app: ledger-api
+data:
+  # Non-secret configuration only. Secrets live in the SealedSecret.
+  # Egress allow-list for /fetch — empty-safe; add hosts explicitly if needed.
+  FETCH_ALLOWED_HOSTS: ""
+  LOG_LEVEL: "info"

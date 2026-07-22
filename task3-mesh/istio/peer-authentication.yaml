@@ -1,0 +1,11 @@
+# Enforce mutual TLS everywhere in the payments namespace. STRICT means the
+# sidecar will REJECT any plaintext (non-mTLS) connection — a workload without a
+# valid SPIFFE identity cannot talk to anything in the namespace.
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: default
+  namespace: payments
+spec:
+  mtls:
+    mode: STRICT

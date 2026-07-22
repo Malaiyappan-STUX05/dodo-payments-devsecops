@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: payments
+  labels:
+    # Pod Security Admission — enforce the "restricted" profile at the namespace
+    # level. This is a second, admission-controller-independent guardrail: even
+    # if Kyverno were removed, the built-in PSA would still reject privileged,
+    # root, or capability-adding Pods here.
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+    # Bring the namespace into the Istio mesh (Task 3).
+    istio-injection: enabled

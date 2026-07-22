@@ -1,0 +1,94 @@
+# Two probe workloads used to PROVE the zero-trust controls. Both are fully
+# hardened so they still satisfy the restricted PSS + Kyverno guardrails.
+#
+#  * plaintext-attacker — NO sidecar (injection disabled). Has no SPIFFE
+#    identity, so STRICT mTLS must REFUSE its plaintext connection.
+#  * untrusted-client   — HAS a sidecar (valid mTLS) but runs as a DIFFERENT
+#    ServiceAccount than `reporting`, so the default-deny AuthorizationPolicy
+#    must return RBAC 403 even though the transport succeeds.
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: untrusted
+  namespace: payments
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: plaintext-attacker
+  namespace: payments
+  labels:
+    app: plaintext-attacker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: plaintext-attacker
+  template:
+    metadata:
+      labels:
+        app: plaintext-attacker
+      annotations:
+        sidecar.istio.io/inject: "false"      # no mesh identity
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: curl
+          image: curlimages/curl:8.11.0
+          command: ["sleep", "infinity"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {cpu: 50m, memory: 32Mi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: untrusted-client
+  namespace: payments
+  labels:
+    app: untrusted-client
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: untrusted-client
+  template:
+    metadata:
+      labels:
+        app: untrusted-client
+    spec:
+      serviceAccountName: untrusted
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: curl
+          image: curlimages/curl:8.11.0
+          command: ["sleep", "infinity"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {cpu: 50m, memory: 32Mi}

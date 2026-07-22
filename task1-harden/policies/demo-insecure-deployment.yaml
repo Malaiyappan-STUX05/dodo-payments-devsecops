@@ -1,0 +1,36 @@
+# The ORIGINAL insecure Deployment from the starter repo, verbatim in spirit:
+# root container, plaintext secrets in env, :latest-style mutable tag, no
+# securityContext, no resources, no probes. Applying this into the `payments`
+# namespace MUST be rejected by both Pod Security Admission (restricted) and the
+# Kyverno guardrails. Used for the demonstration in scripts/demo-admission.sh.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ledger-api-insecure
+  namespace: payments
+  labels:
+    app: ledger-api-insecure
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ledger-api-insecure
+  template:
+    metadata:
+      labels:
+        app: ledger-api-insecure
+    spec:
+      containers:
+        - name: ledger-api
+          image: ledger-api:latest          # violates disallow-latest-tag
+          env:
+            - name: STRIPE_API_KEY
+              value: "sk_live_9f3a2b7c1e4d8REDACTED"   # plaintext secret in git
+            - name: DB_PASSWORD
+              value: "P@ssw0rd123"
+          ports:
+            - containerPort: 8080
+          # no securityContext  -> runs as root (violates disallow-run-as-root,
+          #                        require-hardened-securitycontext, restricted PSS)
+          # no resources        -> unbounded
+          # no probes           -> unmanaged health

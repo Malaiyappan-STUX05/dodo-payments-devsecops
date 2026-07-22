@@ -1,0 +1,35 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: verify-image-signatures
+  annotations:
+    policies.kyverno.io/title: Require cosign-signed images
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/description: >-
+      Rejects unsigned images. Verifies a keyless cosign signature whose
+      certificate was issued by Fulcio to the GitHub Actions workflow identity
+      that built the image (Task 2). Only images our own pipeline signed run.
+spec:
+  validationFailureAction: Enforce
+  background: false
+  webhookTimeoutSeconds: 30
+  rules:
+    - name: verify-ghcr-signature
+      match:
+        any:
+          - resources:
+              kinds: ["Pod"]
+              namespaces: ["payments"]
+      # Only enforce on our own registry namespace; base images (curl, etc.)
+      # are handled by the digest-pinning policy instead.
+      verifyImages:
+        - imageReferences:
+            - "ghcr.io/OWNER/ledger-api*"
+          attestors:
+            - count: 1
+              entries:
+                - keyless:
+                    subject: "https://github.com/OWNER/dodo-payments-devsecops/.github/workflows/ci.yml@refs/heads/main"
+                    issuer: "https://token.actions.githubusercontent.com"
+                    rekor:
+                      url: https://rekor.sigstore.dev

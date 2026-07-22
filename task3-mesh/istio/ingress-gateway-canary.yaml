@@ -1,0 +1,64 @@
+# ---------------------------------------------------------------------------
+# BONUS: Istio Ingress Gateway with TLS termination + a 90/10 canary release.
+# ---------------------------------------------------------------------------
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: ledger-gateway
+  namespace: payments
+spec:
+  selector:
+    istio: ingressgateway         # the istio-system ingress gateway
+  servers:
+    - port:
+        number: 443
+        name: https
+        protocol: HTTPS
+      tls:
+        mode: SIMPLE              # TLS terminates at the gateway
+        credentialName: ledger-tls   # k8s secret (created in the demo script)
+      hosts:
+        - "ledger.payments.local"
+---
+# DestinationRule defines the v1/v2 subsets by the `version` pod label, and
+# pins traffic policy to ISTIO_MUTUAL so in-mesh hops stay mTLS.
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata:
+  name: ledger-api
+  namespace: payments
+spec:
+  host: ledger-api.payments.svc.cluster.local
+  trafficPolicy:
+    tls:
+      mode: ISTIO_MUTUAL
+  subsets:
+    - name: v1
+      labels:
+        version: v1
+    - name: v2
+      labels:
+        version: v2
+---
+# VirtualService: north-south route from the gateway, weighted canary 90% v1 /
+# 10% v2. Shift the weights to progress or roll back the release.
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: ledger-api
+  namespace: payments
+spec:
+  hosts:
+    - "ledger.payments.local"
+  gateways:
+    - ledger-gateway
+  http:
+    - route:
+        - destination:
+            host: ledger-api.payments.svc.cluster.local
+            subset: v1
+          weight: 90
+        - destination:
+            host: ledger-api.payments.svc.cluster.local
+            subset: v2
+          weight: 10

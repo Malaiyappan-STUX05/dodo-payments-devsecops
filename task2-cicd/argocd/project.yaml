@@ -1,0 +1,19 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: payments
+  namespace: argocd
+spec:
+  description: Payments platform (ledger-api + neighbour)
+  # Scope what this project may deploy — least privilege for GitOps too.
+  sourceRepos:
+    - "https://github.com/OWNER/dodo-payments-devsecops.git"
+  destinations:
+    - namespace: payments
+      server: https://kubernetes.default.svc
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceWhitelist:
+    - group: "*"
+      kind: "*"

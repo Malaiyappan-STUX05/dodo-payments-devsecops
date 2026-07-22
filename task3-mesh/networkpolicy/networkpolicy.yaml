@@ -1,0 +1,111 @@
+# ---------------------------------------------------------------------------
+# L3/L4 defence-in-depth UNDER the Istio (L7, identity) layer.
+#
+# What this catches that Istio authz does NOT:
+#   * traffic aimed straight at a Pod IP that never transits a sidecar (e.g. an
+#     attacker who disabled injection, or a compromised node process);
+#   * blast-radius containment for namespaces/workloads not in the mesh;
+#   * egress control (Istio authz is ingress-oriented).
+# What Istio catches that NetworkPolicy does NOT:
+#   * cryptographic workload IDENTITY (SPIFFE) rather than mutable IP/label;
+#   * L7 method/path authorization; automatic mTLS.
+# Both must be bypassed to move laterally — that is the point of layering.
+#
+# NOTE: enforcement requires a NetworkPolicy-capable CNI (Calico/Cilium). kind's
+# default kindnet does NOT enforce NetworkPolicy, so on vanilla kind these are
+# declarative; the live L7 enforcement proof is via Istio (evidence/01). See
+# scripts/install-calico-optional.sh to make them enforce locally.
+# ---------------------------------------------------------------------------
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: payments
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress", "Egress"]
+---
+# Allow DNS egress for everyone (needed for service resolution).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns-egress
+  namespace: payments
+spec:
+  podSelector: {}
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+---
+# Allow the istio control plane (istiod xDS/webhook) egress from every mesh pod.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-istiod-egress
+  namespace: payments
+spec:
+  podSelector: {}
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: istio-system
+      ports:
+        - port: 15012
+          protocol: TCP
+        - port: 15010
+          protocol: TCP
+        - port: 443
+          protocol: TCP
+---
+# ledger-api INGRESS: only from reporting pods and the istio ingress gateway.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ledger-api-ingress
+  namespace: payments
+spec:
+  podSelector:
+    matchLabels:
+      app: ledger-api
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: reporting
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: istio-system
+      ports:
+        - port: 8080
+          protocol: TCP
+        - port: 15090   # istio-proxy telemetry
+          protocol: TCP
+---
+# reporting EGRESS: allowed to reach ledger-api (plus DNS/istiod above).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: reporting-egress
+  namespace: payments
+spec:
+  podSelector:
+    matchLabels:
+      app: reporting
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: ledger-api
+      ports:
+        - port: 8080
+          protocol: TCP

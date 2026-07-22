@@ -1,0 +1,21 @@
+############### TASK 1 — ADMISSION GUARDRAILS REJECTING INSECURE DEPLOYMENT ###############
+$ kubectl apply -f policies/demo-insecure-deployment.yaml
+Warning: would violate PodSecurity "restricted:latest": allowPrivilegeEscalation != false (container "ledger-api" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (container "ledger-api" must set securityContext.capabilities.drop=["ALL"]), runAsNonRoot != true (pod or container "ledger-api" must set securityContext.runAsNonRoot=true), seccompProfile (pod or container "ledger-api" must set securityContext.seccompProfile.type to "RuntimeDefault" or "Localhost")
+Error from server: error when creating "policies/demo-insecure-deployment.yaml": admission webhook "validate.kyverno.svc-fail" denied the request: 
+
+resource Deployment/payments/ledger-api-insecure was blocked due to the following policies 
+
+disallow-latest-tag:
+  autogen-disallow-latest-tag: 'validation error: Using a mutable '':latest'' tag
+    is not allowed. rule autogen-disallow-latest-tag failed at path /spec/template/spec/containers/0/image/'
+disallow-run-as-root:
+  autogen-require-run-as-non-root: 'validation error: Containers must run as non-root
+    (set securityContext.runAsNonRoot=true). rule autogen-require-run-as-non-root[0]
+    failed at path /spec/template/spec/securityContext/runAsNonRoot/ rule autogen-require-run-as-non-root[1]
+    failed at path /spec/template/spec/containers/0/securityContext/'
+require-hardened-securitycontext:
+  autogen-require-ro-rootfs-and-no-privesc: 'validation error: Every container must
+    set readOnlyRootFilesystem=true, allowPrivilegeEscalation=false, drop ALL capabilities,
+    and seccompProfile RuntimeDefault. rule autogen-require-ro-rootfs-and-no-privesc
+    failed at path /spec/template/spec/containers/0/securityContext/'
+(exit code: 1  -> REJECTED as expected)

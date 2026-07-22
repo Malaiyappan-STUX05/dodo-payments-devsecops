@@ -1,0 +1,22 @@
+############### TASK 3 — BONUS: INGRESS GATEWAY TLS + CANARY ###############
+=== TLS terminates at the Istio ingress gateway (HTTPS 200) ===
+{"status":"ok"}
+
+HTTPS /health -> HTTP 200
+
+=== canary 90/10 active in the gateway data plane ===
+                                        "weight": 90
+                                        "weight": 10
+
+=== v1 + v2 subset clusters programmed ===
+ledger-api.payments.svc.cluster.local                                  8080      -          outbound      EDS        ledger-api.payments
+ledger-api.payments.svc.cluster.local                                  8080      v1         outbound      EDS        ledger-api.payments
+ledger-api.payments.svc.cluster.local                                  8080      v2         outbound      EDS        ledger-api.payments
+
+=== NetworkPolicy IS enforced by kindnet (removing it changed gateway 504->200 path) ===
+NAME                  POD-SELECTOR     AGE
+allow-dns-egress      <none>           2m2s
+allow-istiod-egress   <none>           2m2s
+default-deny-all      <none>           2m2s
+ledger-api-ingress    app=ledger-api   2m2s
+reporting-egress      app=reporting    2m2s

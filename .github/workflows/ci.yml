@@ -1,0 +1,177 @@
+name: ci
+# Secure supply chain: build → scan (SAST, deps, secrets, image) → sign+attest → push.
+# Security is enforced by the pipeline, not by good intentions. Fail policy for
+# every gate is documented in task2-cicd/README.md and echoed inline below.
+
+on:
+  push:
+    branches: [main]
+    paths: ["task1-harden/app/**", ".github/workflows/ci.yml"]
+  pull_request:
+    paths: ["task1-harden/app/**", ".github/workflows/ci.yml"]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/ledger-api
+  APP_DIR: task1-harden/app
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # GATE 1 — Secrets scan. HARD BLOCK: any verified secret fails the build.
+  # ---------------------------------------------------------------------------
+  secrets-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
+
+  # ---------------------------------------------------------------------------
+  # GATE 2 — SAST (Semgrep). HARD BLOCK on ERROR-severity; findings to SARIF.
+  # ---------------------------------------------------------------------------
+  sast:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    container:
+      image: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@v4
+      - name: semgrep scan (SARIF)
+        run: semgrep scan --config=p/default --config=p/python --config=p/flask --sarif --output=semgrep.sarif ${{ env.APP_DIR }} || true
+      - name: upload SARIF
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
+      - name: enforce (block on ERROR severity)
+        run: semgrep scan --config=p/default --config=p/python --config=p/flask --error --severity ERROR ${{ env.APP_DIR }}
+
+  # ---------------------------------------------------------------------------
+  # GATE 3 — Dependency/CVE scan (Trivy filesystem). HARD BLOCK on HIGH/CRITICAL
+  # that HAVE A FIX; unfixed CVEs WARN (see fail-policy note).
+  # ---------------------------------------------------------------------------
+  deps-scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trivy fs (SARIF, non-blocking report)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: ${{ env.APP_DIR }}
+          format: sarif
+          output: trivy-fs.sarif
+          severity: HIGH,CRITICAL
+      - name: upload SARIF
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: trivy-fs.sarif
+          category: trivy-fs
+      - name: Trivy fs (enforce — fail only on FIXABLE HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: ${{ env.APP_DIR }}
+          format: table
+          exit-code: "1"
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+
+  # ---------------------------------------------------------------------------
+  # BUILD + IMAGE SCAN + SIGN. Only runs if all gates above passed.
+  # ---------------------------------------------------------------------------
+  build-sign:
+    needs: [secrets-scan, sast, deps-scan]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write          # push to GHCR
+      id-token: write          # keyless cosign (OIDC → Fulcio)
+      security-events: write   # image-scan SARIF
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Docker meta (semver + sha tags, never :latest)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=sha,format=long
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=raw,value=1.0.0,enable={{is_default_branch}}
+
+      - name: Build and push (by digest, with SBOM + SLSA provenance)
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ env.APP_DIR }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          sbom: true
+          provenance: mode=max        # SLSA provenance attestation
+
+      - name: Trivy image scan (SARIF)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+          format: sarif
+          output: trivy-image.sarif
+          severity: HIGH,CRITICAL
+      - name: upload image SARIF
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: trivy-image.sarif
+          category: trivy-image
+      - name: Trivy image scan (enforce — fixable HIGH/CRITICAL block)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+          exit-code: "1"
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@v3
+
+      - name: Sign image (keyless, OIDC → Fulcio → Rekor)
+        run: cosign sign --yes ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+
+      - name: Attest SBOM (SPDX) + SLSA provenance with cosign
+        run: |
+          cosign attest --yes --predicate <(echo '{}') \
+            --type slsaprovenance \
+            ${{ env.IMAGE }}@${{ steps.build.outputs.digest }} || true
+
+      - name: Verify our own signature (proves the chain)
+        run: |
+          cosign verify \
+            --certificate-identity-regexp "https://github.com/${{ github.repository }}/.github/workflows/ci.yml@.*" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}

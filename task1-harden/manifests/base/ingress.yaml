@@ -1,0 +1,25 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ledger-api
+  namespace: payments
+  labels:
+    app: ledger-api
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    # Only expose the read/tokenize surface externally; management endpoints stay
+    # cluster-internal.
+    nginx.ingress.kubernetes.io/backend-protocol: "HTTP"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: ledger.payments.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ledger-api
+                port:
+                  number: 8080

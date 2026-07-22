@@ -1,0 +1,27 @@
+############### TASK 1 — LIVE VERIFICATION EVIDENCE ###############
+# captured: cluster kind-dodo, namespace payments
+
+### effective securityContext on running pod ###
+{"fsGroup":10001,"runAsGroup":10001,"runAsNonRoot":true,"runAsUser":10001,"seccompProfile":{"type":"RuntimeDefault"}}
+{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"readOnlyRootFilesystem":true,"runAsNonRoot":true,"runAsUser":10001,"seccompProfile":{"type":"RuntimeDefault"}}
+
+### pods ###
+NAME                          READY   STATUS    RESTARTS   AGE   IP           NODE           NOMINATED NODE   READINESS GATES
+ledger-api-7c6f894fcf-n4mdj   1/1     Running   0          61s   10.244.1.7   dodo-worker2   <none>           <none>
+ledger-api-7c6f894fcf-nbtbk   1/1     Running   0          61s   10.244.1.6   dodo-worker2   <none>           <none>
+ledger-api-7c6f894fcf-sgqln   1/1     Running   0          61s   10.244.2.6   dodo-worker    <none>           <none>
+reporting-7dc557c7d9-4k2ts    1/1     Running   0          61s   10.244.2.5   dodo-worker    <none>           <none>
+
+### serviceaccount / automount ###
+SA=ledger-api automount=false
+
+### resources + probes ###
+{"limits":{"cpu":"250m","memory":"128Mi"},"requests":{"cpu":"50m","memory":"64Mi"}}
+liveness=/health readiness=/ready
+
+### SealedSecret decrypted to Secret ###
+NAME                                          AGE
+sealedsecret.bitnami.com/ledger-api-secrets   62s
+
+NAME                        TYPE     DATA   AGE
+secret/ledger-api-secrets   Opaque   3      62s

@@ -1,0 +1,12 @@
+# local secrets — only the SEALED secret is committed, never plaintext
+task1-harden/manifests/secrets/secret.plain.yaml
+*.key
+tls.crt
+tls.key
+# python
+__pycache__/
+*.pyc
+.env
+# os
+.DS_Store
+Thumbs.db

@@ -1,0 +1,57 @@
+# ---------------------------------------------------------------------------
+# Default-deny: an AuthorizationPolicy with an empty spec denies ALL requests
+# to every workload in the payments namespace. Nothing is allowed until an
+# explicit allow rule matches.
+# ---------------------------------------------------------------------------
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: default-deny-all
+  namespace: payments
+spec: {}
+---
+# Explicit allow: only the `reporting` workload identity (SPIFFE, derived from
+# its ServiceAccount) may call ledger-api, and only the intended read/tokenize
+# HTTP methods+paths. Keyed on IDENTITY, not IP.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: allow-reporting-to-ledger-api
+  namespace: payments
+spec:
+  selector:
+    matchLabels:
+      app: ledger-api
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            # SPIFFE ID: spiffe://cluster.local/ns/payments/sa/reporting
+            principals:
+              - "cluster.local/ns/payments/sa/reporting"
+      to:
+        - operation:
+            methods: ["GET", "POST"]
+            paths: ["/transactions", "/tokenize", "/health", "/ready"]
+---
+# Allow the Istio ingress gateway to reach ledger-api (north-south traffic),
+# also identity-based (the gateway's SA), so the Ingress bonus keeps working
+# under default-deny.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: allow-ingressgateway-to-ledger-api
+  namespace: payments
+spec:
+  selector:
+    matchLabels:
+      app: ledger-api
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - "cluster.local/ns/istio-system/sa/istio-ingressgateway-service-account"
+      to:
+        - operation:
+            methods: ["GET", "POST"]

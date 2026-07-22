@@ -1,0 +1,16 @@
+############### TASK 1 — APPLICATION VULNERABILITIES FIXED (live) ###############
+### /transactions — PAN masked to last-4 (PCI DSS 3.4) ###
+{"transactions":[{"amount":4200,"currency":"USD","id":"txn_1001","pan":"************4242","status":"captured"},{"amount":1899,"currency":"EUR","id":"txn_1002","pan":"************4444","status":"refunded"}]}
+
+### /import — YAML deserialization RCE neutralised (safe_load) ###
+payload: !!python/object/apply:os.system ["id"]
+{"loaded":"None"}
+
+### /fetch — SSRF blocked by egress allow-list ###
+{"error":"host not in allow-list"}
+
+### runtime identity — non-root uid 10001 ###
+uid=10001(appuser) gid=10001(appuser) groups=10001(appuser)
+### read-only root filesystem enforced ###
+write denied: read-only root filesystem
+sh: 1: cannot create /evil: Read-only file system

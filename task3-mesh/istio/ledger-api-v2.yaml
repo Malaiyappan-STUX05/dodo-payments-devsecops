@@ -1,0 +1,74 @@
+# Canary target: a second, identical-image Deployment labelled version=v2 so the
+# DestinationRule subset `v2` has endpoints. In a real release this is the new
+# build; here it proves the traffic-split mechanism end to end. Same hardened
+# securityContext so it still passes restricted PSS + Kyverno.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ledger-api-v2
+  namespace: payments
+  labels:
+    app: ledger-api
+    version: v2
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ledger-api
+      version: v2
+  template:
+    metadata:
+      labels:
+        app: ledger-api
+        version: v2
+    spec:
+      serviceAccountName: ledger-api
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: ledger-api
+          image: ledger-api:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: ledger-api-config
+          env:
+            - name: STRIPE_API_KEY
+              valueFrom: {secretKeyRef: {name: ledger-api-secrets, key: STRIPE_API_KEY}}
+            - name: DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: ledger-api-secrets, key: DB_PASSWORD}}
+            - name: TOKENIZATION_KEY
+              valueFrom: {secretKeyRef: {name: ledger-api-secrets, key: TOKENIZATION_KEY}}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 10001
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 250m, memory: 128Mi}
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+          readinessProbe:
+            httpGet: {path: /ready, port: http}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 32Mi
