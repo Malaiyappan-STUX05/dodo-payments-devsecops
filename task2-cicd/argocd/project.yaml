@@ -7,7 +7,7 @@ spec:
   description: Payments platform (ledger-api + neighbour)
   # Scope what this project may deploy — least privilege for GitOps too.
   sourceRepos:
-    - "https://github.com/OWNER/dodo-payments-devsecops.git"
+    - "https://github.com/Malaiyappan-STUX05/dodo-payments-devsecops.git"
   destinations:
     - namespace: payments
       server: https://kubernetes.default.svc

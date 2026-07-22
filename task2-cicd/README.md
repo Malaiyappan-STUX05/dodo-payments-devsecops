@@ -63,9 +63,9 @@ Prove it after a run:
 
 ```bash
 cosign verify \
-  --certificate-identity-regexp "https://github.com/OWNER/dodo-payments-devsecops/.github/workflows/ci.yml@.*" \
+  --certificate-identity-regexp "https://github.com/Malaiyappan-STUX05/dodo-payments-devsecops/.github/workflows/ci.yml@.*" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  ghcr.io/OWNER/ledger-api:1.0.0
+  ghcr.io/malaiyappan-stux05/ledger-api:1.0.0
 ```
 
 ## SARIF → Security tab

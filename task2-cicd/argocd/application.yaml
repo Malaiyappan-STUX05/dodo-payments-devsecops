@@ -9,7 +9,7 @@ metadata:
 spec:
   project: payments
   source:
-    repoURL: https://github.com/OWNER/dodo-payments-devsecops.git
+    repoURL: https://github.com/Malaiyappan-STUX05/dodo-payments-devsecops.git
     targetRevision: main
     # Local-cluster demo path uses the kind-loaded image. For a real cluster
     # that can pull the signed GHCR image, point this at task1-harden/manifests.

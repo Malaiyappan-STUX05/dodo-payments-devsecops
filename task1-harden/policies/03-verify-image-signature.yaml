@@ -24,12 +24,12 @@ spec:
       # are handled by the digest-pinning policy instead.
       verifyImages:
         - imageReferences:
-            - "ghcr.io/OWNER/ledger-api*"
+            - "ghcr.io/malaiyappan-stux05/ledger-api*"
           attestors:
             - count: 1
               entries:
                 - keyless:
-                    subject: "https://github.com/OWNER/dodo-payments-devsecops/.github/workflows/ci.yml@refs/heads/main"
+                    subject: "https://github.com/Malaiyappan-STUX05/dodo-payments-devsecops/.github/workflows/ci.yml@refs/heads/main"
                     issuer: "https://token.actions.githubusercontent.com"
                     rekor:
                       url: https://rekor.sigstore.dev

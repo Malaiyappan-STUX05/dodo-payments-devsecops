@@ -30,7 +30,7 @@ task1-harden/
 │   ├── base/                    namespace(PSS), configmap, deployments, service, ingress
 │   ├── rbac/                    dedicated SAs + developer/operator/admin personas
 │   ├── secrets/                 SealedSecret (safe to commit) + plaintext example
-│   └── kustomization.yaml       ghcr.io/OWNER submission target
+│   └── kustomization.yaml       ghcr.io/malaiyappan-stux05 submission target
 ├── overlays/local/              image override for the locally-built tag
 ├── policies/                    Kyverno guardrails + the insecure demo Deployment
 ├── scripts/                     cluster bootstrap, sealing, admission demo
@@ -104,7 +104,7 @@ kubectl apply -f policies/01-disallow-root.yaml -f policies/02-disallow-latest-t
 ```
 
 > **Local vs submission image.** The committed manifests reference
-> `ghcr.io/OWNER/ledger-api` (the signed CI build). For a purely local run,
+> `ghcr.io/malaiyappan-stux05/ledger-api` (the signed CI build). For a purely local run,
 > `overlays/local` retargets that to the `kind load`-ed `ledger-api:1.0.0`.
 > Image-signature enforcement (Kyverno `verify-image-signatures`) is exercised
 > end-to-end in Task 2, where cosign actually signs the GHCR image.

@@ -2,10 +2,10 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 # Local-run overlay: points the image at the tag built and `kind load`-ed
 # locally (task1-harden/app). The base kustomization (../../manifests) targets
-# ghcr.io/OWNER for the real GitOps/CI submission path.
+# ghcr.io/malaiyappan-stux05 for the real GitOps/CI submission path.
 resources:
   - ../../manifests
 images:
-  - name: ghcr.io/OWNER/ledger-api
+  - name: ghcr.io/malaiyappan-stux05/ledger-api
     newName: ledger-api
     newTag: "1.0.0"

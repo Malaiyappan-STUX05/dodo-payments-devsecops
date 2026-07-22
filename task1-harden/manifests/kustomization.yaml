@@ -13,6 +13,6 @@ resources:
   - base/ingress.yaml
 # CI/GitOps overrides the image ref to the signed, digest-pinned build.
 images:
-  - name: ghcr.io/OWNER/ledger-api
-    newName: ghcr.io/OWNER/ledger-api
+  - name: ghcr.io/malaiyappan-stux05/ledger-api
+    newName: ghcr.io/malaiyappan-stux05/ledger-api
     newTag: "1.0.0"

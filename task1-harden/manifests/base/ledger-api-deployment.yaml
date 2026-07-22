@@ -32,7 +32,7 @@ spec:
       containers:
         - name: ledger-api
           # Pinned by tag AND digest at deploy time by CI/GitOps. Never :latest.
-          image: ghcr.io/OWNER/ledger-api:1.0.0
+          image: ghcr.io/malaiyappan-stux05/ledger-api:1.0.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
